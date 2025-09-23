@@ -2,7 +2,7 @@
   "days": 7,
   "tasks": {
     "dog_walking": ["Ban", "Nel", "Ju"],
-    "cooking": ["Ban", "Nel", "Ju", "Declan"]
+    "cooking": ["Declan","Ban", "Nel", "Ju"]
   }
 }
 
