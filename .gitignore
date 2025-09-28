@@ -1,4 +1,9 @@
 node_modules
 .env
+<<<<<<< HEAD
 .env
 .env
+=======
+discord.log
+task_manager.db
+>>>>>>> bdc235616a34fd019f2c99969c2ad6c3fe07152c

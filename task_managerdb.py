@@ -317,9 +317,10 @@ def swap_assignments(tasktype: str, date1_str: str, date2_str: str) -> bool:
     print("Swap successful")
     return True
 
+
 def skip_assignment(tasktype: str, date_str: str) -> bool:
     print(f"skip_assignment called with: {tasktype}, {date_str}")
-   
+
     # Look up the task_id
     cur.execute("SELECT task_id FROM Tasks WHERE task_name=?", (tasktype,))
     row = cur.fetchone()
@@ -328,79 +329,83 @@ def skip_assignment(tasktype: str, date_str: str) -> bool:
         return False
     task_id = row[0]
 
-    # Get skipped person_id
-    cur.execute("SELECT person_id FROM People WHERE name='skipped'")
-    skip_row = cur.fetchone()
-    if not skip_row:
-        print("Skipped person not found")
-        return False
-    skip_id = skip_row[0]
-
-    # # Push all future assignments down by one calendar day
-    # cur.execute("""
-    #     UPDATE TaskAssignments
-    #     SET taskDate = DATE(taskDate, '+1 day')
-    #     WHERE task_id=? AND taskDate>?
-    # """, (task_id, date_str))
-
-    # print(f"Assignment skipped: ({task_id}, {date_str})")
-    
-
-    # # Mark the assignment as skipped
-    # cur.execute("""
-    #     UPDATE TaskAssignments
-    #     SET person_id=?, status='skipped'
-    #     WHERE task_id=? AND taskDate=?
-    # """, (skip_id, task_id, date_str))
-
-    # conn.commit()
-    # return True
-
-    
-    # find the person who was originally assigned that day
+    # Get all future assignments from this date forward
     cur.execute("""
-        SELECT person_id FROM TaskAssignments
-        WHERE task_id=? AND taskDate=?
+        SELECT assignment_id, taskDate
+        FROM TaskAssignments
+        WHERE task_id=? AND taskDate>=?
+        ORDER BY taskDate DESC
     """, (task_id, date_str))
-    orig_row = cur.fetchone()
-    if not orig_row:
-        print("No assignment found on that date")
-        return False
-    orig_person_id = orig_row[0]
+    future_rows = cur.fetchall()
+    print("Future rows to shift forward:", future_rows)
 
-    # Optionally, mark the skipped day as "skipped"
+    # Shift forward in reverse order to avoid collisions
+    for assign_id, task_date in future_rows:
+        try:
+            print(f"Shifting assignment_id {assign_id} (date {task_date}) forward by one day")
+            cur.execute("""
+                UPDATE TaskAssignments
+                SET taskDate = DATE(taskDate, '+1 day')
+                WHERE assignment_id=?
+            """, (assign_id,))
+            conn.commit()
+        except Exception as e:
+            print(f"Error while shifting {assign_id}: {e}")
+
+    # Finally, mark the original skip day as skipped
     cur.execute("""
         UPDATE TaskAssignments
-        SET person_id=?, status='skipped'
+        SET person_id=NULL, status='skipped'
         WHERE task_id=? AND taskDate=?
-    """, (skip_id, task_id, date_str))
+    """, (task_id, date_str))
 
-    # Shift all future assignments (after date_str) for this task forward by 1 day
+    conn.commit()
+    return True
+
+def unskip_assignment(tasktype: str, date_str: str) -> bool:
+    print(f"unskip_assignment called with: {tasktype}, {date_str}")
+
+    # Look up the task_id
+    cur.execute("SELECT task_id FROM Tasks WHERE task_name=?", (tasktype,))
+    row = cur.fetchone()
+    if not row:
+        print("Task not found")
+        return False
+    task_id = row[0]
+
+    # Get all future assignments strictly *after* the skipped date
     cur.execute("""
         SELECT assignment_id, taskDate
         FROM TaskAssignments
         WHERE task_id=? AND taskDate>?
-        ORDER BY taskDate DESC
+        ORDER BY taskDate ASC
     """, (task_id, date_str))
     future_rows = cur.fetchall()
+    print("Future rows to shift back:", future_rows)
 
+    # Shift backward in normal order to avoid collisions
     for assign_id, task_date in future_rows:
-        cur.execute("""
-            UPDATE TaskAssignments
-            SET taskDate = DATE(taskDate, '+1 day')
-            WHERE assignment_id=?
-        """, (assign_id,))
+        try:
+            print(f"Shifting assignment_id {assign_id} (date {task_date}) back by one day")
+            cur.execute("""
+                UPDATE TaskAssignments
+                SET taskDate = DATE(taskDate, '-1 day')
+                WHERE assignment_id=?
+            """, (assign_id,))
+            conn.commit()
+        except Exception as e:
+            print(f"Error while shifting {assign_id}: {e}")
 
-    #insert the original person into the *next day*
-    next_day = (datetime.datetime.strptime(date_str, "%Y-%m-%d").date() 
-                + datetime.timedelta(days=1)).strftime("%Y-%m-%d")
+    # Finally, clear the skip status for the date
     cur.execute("""
-        INSERT OR REPLACE INTO TaskAssignments (task_id, person_id, taskDate, status)
-        VALUES (?, ?, ?, 'assigned')
-    """, (task_id, orig_person_id, next_day))
+        UPDATE TaskAssignments
+        SET status='assigned'
+        WHERE task_id=? AND taskDate=?
+    """, (task_id, date_str))
 
     conn.commit()
     return True
+
 
 
 # ---------------------------

@@ -11,6 +11,7 @@ from task_managerdb import (
     generate_assignments,
     swap_assignments,
     skip_assignment,
+    unskip_assignment,
     reset_database,
     update_assignment
 )
@@ -37,20 +38,19 @@ async def on_ready():
 async def on_member_join(member):
     await member.send(f"Welcome to the server {member.name}")
 
-from task_managerdb import print_schedule
-# ...existing code...
+# from task_managerdb import print_schedule
 
 @bot.event
 async def on_message(message):
-    print(f"DEBUG: Received message '{message.content}' from {message.author}")
-    await bot.process_commands(message)
     if message.author == bot.user:
         return
+
+    await bot.process_commands(message)
+
     if "schedule" in message.content.lower():
-        print(f"Received message: {message.content}")
         schedule = print_schedule()
-        print(schedule)
         await message.channel.send(schedule)
+
 
 @bot.command(name='reset')
 async def reset(ctx, start_date: str = None):        
@@ -102,6 +102,16 @@ async def skip(ctx, task_name: str, taskDate_string: str):
         await ctx.send(f"Successfully skipped assignment for task '{task_name}' on {taskDate_string}.")
     else:
         await ctx.send(f"Failed to skipped assignment for task '{task_name}' on {taskDate_string}. Please check the task name and dates.")  
+
+@bot.command(name='unskip')
+async def unskip(ctx, task_name: str, taskDate_string: str):        
+    print(f"DEBUG: Unskip command invoked with task_name={task_name}, taskDate_string={taskDate_string}")
+    success = unskip_assignment(task_name, taskDate_string)
+    print(f"DEBUG: unskip_assignment returned {success}")
+    if success:
+        await ctx.send(f"Successfully unskipped assignment for task '{task_name}' on {taskDate_string}.")
+    else:
+        await ctx.send(f"Failed to unskipped assignment for task '{task_name}' on {taskDate_string}. Please check the task name and dates.")  
 
 @bot.command(name="update")
 async def update(ctx):

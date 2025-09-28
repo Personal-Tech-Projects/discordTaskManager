@@ -71,6 +71,14 @@ const SKIP_COMMAND = {
   contexts: [0, 1, 2],
 };
 
+const UNSKIP_COMMAND = {
+  name: 'unskip',
+  type: 1,
+  description: 'UNSKIP test command',
+  integration_types: [0, 1],
+  contexts: [0, 1, 2],
+};
+
 const RESET_COMMAND = {
   name: 'reset',
   type: 1,
@@ -96,6 +104,7 @@ const ALL_COMMANDS = [
   SWAP_COMMAND,
   SCHEDULE_COMMAND,
   SKIP_COMMAND,
+  UNSKIP_COMMAND,
   RESET_COMMAND,
   UPDATE_COMMAND
 ];
