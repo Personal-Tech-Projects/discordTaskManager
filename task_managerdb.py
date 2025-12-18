@@ -359,6 +359,8 @@ def skip_assignment(tasktype: str, date_str: str) -> bool:
         WHERE task_id=? AND taskDate=?
     """, (task_id, date_str))
 
+    update_assignment()
+
     conn.commit()
     return True
 
